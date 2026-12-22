@@ -15,6 +15,7 @@ I built this to get heart rate and breathing rate from PPG that I can trust, at 
 | Heart rate during daily activities | PPG-DaLiA, 15 people, 64,697 windows | 7.4 bpm error on held-out people (beat detection 9.6, spectral peak 14.8) |
 | Breathing rate, live | my finger, paced at 6, 12, 18 breaths/min | read 6.1, 12.0, 17.8 |
 | Heart rate while waving my hand, live | my finger + MPU6050 | error dropped from 17.5 to 4.0 bpm with the accelerometer |
+| Real-time readings | every 2 s, same methods | matches the offline results within 1 bpm |
 
 Error means mean absolute error. All numbers come from the scripts in this repo and the result files in `results/`.
 
@@ -132,6 +133,25 @@ I fixed the first four methods on simulated data before running them on PPG-DaLi
 
 ![Live motion test](results/motion/motion_20261221_233804.png)
 
+## Real-time mode
+
+`ppg_realtime.py` gives a new reading every 2 s while you wear the sensor. Heart rate uses the last 8 s with the fused method. Breathing rate uses the last 32 s and is shown only when the beats are clean and there was no movement in that time, so it pauses instead of guessing. "(sure)" means all three breathing signals agree.
+
+```
+python ppg_realtime.py --port COM7
+```
+
+Replaying my hand-motion recording (`--replay results/motion/raw_20261221_233804.csv`):
+
+```
+0:24  HR    77 bpm   breathing    -- /min         motion 0.00 g  [breathing in 8 s]
+0:32  HR    72 bpm   breathing    -- /min         motion 0.18 g  [movement in last 32 s, breathing paused]
+0:40  HR    73 bpm   breathing    -- /min         motion 0.22 g  [movement in last 32 s, breathing paused]
+0:48  HR    72 bpm   breathing    -- /min         motion 0.14 g  [movement in last 32 s, breathing paused]
+```
+
+While waving, the real-time heart rate stays at 72 to 74 bpm (3.9 bpm error vs 17.5 for the plain spectral peak), the same as the offline analysis. On my 6 breaths/min recording it settles at 6.1 breaths/min.
+
 ## Tests
 
 `python tests/run_simulations.py` builds synthetic data with known answers in the BIDMC, PPG-DaLiA and live formats and checks every pipeline against it. No downloads or hardware needed. GitHub Actions runs it on every push.
@@ -146,6 +166,7 @@ python tools/export_dalia_wrist.py        # optional: keeps only wrist data, abo
 python dalia_motion.py --data-dir data/dalia_wrist
 python ppg_live.py --port COM7 --paced 12 # live breathing test
 python motion_live.py --port COM7         # live still / move / still test
+python ppg_realtime.py --port COM7        # live readings every 2 s
 ```
 
 Firmware: Arduino IDE, board "Seeed XIAO nRF52840", SparkFun MAX3010x library. Flash `firmware/ppg_stream` for PPG only or `firmware/ppg_imu_stream` for PPG + MPU6050.
@@ -158,6 +179,7 @@ Firmware: Arduino IDE, board "Seeed XIAO nRF52840", SparkFun MAX3010x library. F
 | `motion_hr.py` | motion heart-rate methods, including the fused tracker |
 | `dalia_motion.py` | PPG-DaLiA benchmark |
 | `ppg_live.py`, `motion_live.py` | record and analyse live data |
+| `ppg_realtime.py` | live readings every 2 s |
 | `firmware/` | sensor streaming for the XIAO nRF52840 |
 | `tests/run_simulations.py` | synthetic tests for every pipeline |
 | `results/` | tables, plots and raw live recordings |
