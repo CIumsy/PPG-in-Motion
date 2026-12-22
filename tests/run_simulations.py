@@ -180,6 +180,17 @@ def main():
         mv = s3.loc["move"]
         check("live move: accelerometer method", mv["Spectral + accelerometer + tracking"] < 3.0,
               f"MAE {mv['Spectral + accelerometer + tracking']:.2f} bpm (plain {mv['Spectral peak']:.2f})")
+
+        print("4. Real-time mode (replay of the live recording)")
+        run(["ppg_realtime.py", "--replay", csv, "--speed", "0", "--quiet", "--out", os.path.join(tmp, "r4")], ROOT)
+        rt = pd.read_csv([os.path.join(tmp, "r4", f) for f in os.listdir(os.path.join(tmp, "r4"))][0])
+        rt = rt[rt["t_s"] >= 8].copy()
+        tt = np.arange(72 * 100) / 100
+        true_hr = np.interp(tt, [0, 24, 48, 72], [80, 80, 90, 84])
+        rt["ref"] = [true_hr[int((t - 8) * 100):int(t * 100)].mean() for t in rt["t_s"]]
+        mv = rt[(rt["t_s"] - 8 >= 24) & (rt["t_s"] <= 48)]
+        err = (mv["hr"] - mv["ref"]).abs().mean()
+        check("real-time heart rate while moving", err < 5.0, f"MAE {err:.2f} bpm over {len(mv)} readings")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
